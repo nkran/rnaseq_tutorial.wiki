@@ -98,13 +98,13 @@ At the beginning we first need to ensure that the quality of obtained reads from
 
 Quality control report can be generated with FastQC tool (https://www.bioinformatics.babraham.ac.uk/projects/fastqc/)
 
-1) Open FastQC
+1) Open FastQC:
 
     ```bash
     fastqc
     ```
 
-2) To run FastQC from the command line
+2) Run FastQC from the command line:
 
     ```bash
     fastqc data/reads/raw/male_carcass_1_1.fastq.gz
@@ -112,7 +112,7 @@ Quality control report can be generated with FastQC tool (https://www.bioinforma
 
     This command will create a QC report for a single read file in the same folder as the read file.
 
-    To find out about other options of running FastQC you can use help command
+    To find out about other options of running FastQC you can use help command:
 
     ```bash
     fastqc -h
@@ -142,31 +142,54 @@ Quality control report can be generated with FastQC tool (https://www.bioinforma
 4) To trimm the reads with low quality scores and filter out reads withouth pairs run Trimmomatic based on the following pattern:
 
     ```bash
-    trimmomatic PE -phred33 <inputFile1> <inputFile2> <outputFile1P> <outputFile1U> <outputFile2P> <outputFile2U>
+    trimmomatic PE -phred33 <inputFile1> <inputFile2> <outputFile1P> <outputFile1U> <outputFile2P> <outputFile2U> <trimmer1>
     ```
 
-    In our case:
+    `<trimmer1>` argument tells trimmomatic how stringent we want to be when removing trimming reads. For example:
+    `ILLUMINACLIP:TruSeq3-PE.fa:2:30:10 LEADING:3 TRAILING:3 SLIDINGWINDOW:4:15 MINLEN:36` will perform the following:
+    - Remove adapters (ILLUMINACLIP:TruSeq3-PE.fa:2:30:10) - don't forget to change the absolute path to FASTA file (adapter sequences come with trimmomatic installation, see bellow)
+    - Remove leading low quality or N bases (below quality 3) (LEADING:3)
+    - Remove trailing low quality or N bases (below quality 3) (TRAILING:3)
+    - Scan the read with a 4-base wide sliding window, cutting when the average quality per base drops below 15 (SLIDINGWINDOW:4:15)
+    - Drop reads below the 36 bases long (MINLEN:36)
+    
+    Applied to our case:
 
     ```bash
-    trimmomatic PE -phred33 data/reads/raw/male_carcass_1_1.fastq.gz data/reads/raw/male_carcass_1_1.fastq.gz data/reads/raw/male_carcass_1_1P.fastq.gz data/reads/raw/male_carcass_1_1U.fastq.gz data/reads/raw/male_carcass_1_2P.fastq.gz data/reads/raw/male_carcass_1_2U.fastq.gz
+    trimmomatic PE -phred33 data/reads/raw/male_carcass_1_1.fastq.gz \
+                        data/reads/raw/male_carcass_1_2.fastq.gz \
+                        data/reads/trimmed/male_carcass_1_1.p.fastq.gz \
+                        data/reads/trimmed/male_carcass_1_1.u.fastq.gz \
+                        data/reads/trimmed/male_carcass_1_2.p.fastq.gz \
+                        data/reads/trimmed/male_carcass_1_2.u.fastq.gz \
+                        ILLUMINACLIP:<absolute path to conda installation dir>/opt/miniconda3/envs/rnaseq/share/trimmomatic/adapters/TruSeq3-PE.fa:2:30:10 LEADING:3 TRAILING:3 SLIDINGWINDOW:4:15 MINLEN:36
     ```
 
-    As we need to run Trimmomatic for several samples, we can write a bash script that will execute all the commands consequently. Open a text editor and save the script as `run_trimming.sh`.
+    A command can be broken into multiple lines with `\` to improve the code legibility.
+
+    As we need to run Trimmomatic for several samples, we can write a bash script that will execute all the commands consequently. Open a text editor and save the script as `run_trimming.sh`:
 
     ```bash
     #!/bin/bash
 
     # male_carcass_1
-    trimmomatic PE -phred33 data/reads/raw/male_carcass_1_1.fastq.gz data/reads/raw/male_carcass_1_1.fastq.gz data/reads/raw/male_carcass_1_1P.fastq.gz data/reads/raw/male_carcass_1_1U.fastq.gz data/reads/raw/male_carcass_1_2P.fastq.gz data/reads/raw/male_carcass_1_2U.fastq.gz
+    trimmomatic PE -phred33 data/reads/raw/male_carcass_1_1.fastq.gz \
+                        data/reads/raw/male_carcass_1_2.fastq.gz \
+                        data/reads/trimmed/male_carcass_1_1.p.fastq.gz \
+                        data/reads/trimmed/male_carcass_1_1.u.fastq.gz \
+                        data/reads/trimmed/male_carcass_1_2.p.fastq.gz \
+                        data/reads/trimmed/male_carcass_1_2.u.fastq.gz \
+                        ILLUMINACLIP:/Users/nace/opt/miniconda3/envs/rnaseq/share/trimmomatic/adapters/TruSeq3-PE.fa:2:30:10 \
+                        LEADING:3 TRAILING:3 SLIDINGWINDOW:4:15 MINLEN:36
 
     # male_carcass_2
-    trimmomatic PE -phred33 data/reads/raw/male_carcass_2_1.fastq.gz data/reads/raw/male_carcass_2_1.fastq.gz data/reads/raw/male_carcass_2_1P.fastq.gz data/reads/raw/male_carcass_2_1U.fastq.gz data/reads/raw/male_carcass_2_2P.fastq.gz data/reads/raw/male_carcass_2_2U.fastq.gz
+    ...
 
     # male_rt_1
-    trimmomatic PE -phred33 data/reads/raw/male_rt_1_1.fastq.gz data/reads/raw/male_rt_1_1.fastq.gz data/reads/raw/male_rt_1_1P.fastq.gz data/reads/raw/male_rt_1_1U.fastq.gz data/reads/raw/male_rt_1_2P.fastq.gz data/reads/raw/male_rt_1_2U.fastq.gz
+    ...
     ```
 
-    To run the script
+    Run the script:
 
     ```bash
     sh run_trimming.sh
@@ -176,7 +199,7 @@ Quality control report can be generated with FastQC tool (https://www.bioinforma
 
 Filtered and paired reads need to be aligned to a reference genome before the quantification and abundance estimation. We are going to use *Anopheles gambiae* AgamP4 reference genome. AgamP4 reference genome comes in FASTA file format, one sequence per chromosome. All resources for *An. gambiae* can be found on VectorBase (<https://www.vectorbase.org/)>
 
-1) First step is building a reference genome index that is needed for Hisat2  aligner.
+1) Build the reference genome index that is needed for Hisat2  aligner:
 
     ```bash
     hisat2-build data/ref/AgamP4.fa data/ref/AgamP4
@@ -185,23 +208,22 @@ Filtered and paired reads need to be aligned to a reference genome before the qu
 2) Align the reads to the reference genome:
 
     ```bash
-    hisat2 -x data/ref/AgamP4 -1 data/reads/1 -2 data/reads/2 -S results/alignments/male_rt_1.sam
+    hisat2 -x data/ref/AgamP4 -1 data/reads/trimmed/male_carcass_1_1.p.fastq.gz -2 data/reads/trimmed/male_carcass_1_2.p.fastq.gz -S results/alignments/male_rt_1.sam
     ```
 
-3) SAM (Sequence Alignment Map) file needs to be converted to BAM (binary version of SAM) and then sorted by chromosome location and indexed. We can use Samtools to manipulate SAM and BAM files.
+3) SAM (Sequence Alignment Map) file needs to be converted to BAM (binary version of SAM) and then sorted by chromosome location and indexed. We can use Samtools to manipulate SAM and BAM files:
 
     ```bash
-    samtools view -bS alignments/sample_1.sam > alignments/sample_1.bam
-    samtools sort -o alignments/sample_1.sorted.bam alignments/sample_1.bam
-    samtools index
-    samtools flagstat alignments/sample_1.sorted.bam
+    samtools view -bS results/alignments/male_rt_1.sam > results/alignments/male_rt_1.bam
+    samtools sort -o results/alignments/male_rt_1.sorted.bam results/alignments/male_rt_1.bam
+    samtools index results/alignments/male_rt_1.sorted.bam
     ```
 
-    Or we can redirect the output from Hisat2 to samtools sort and save some time and resources.
+    Or we can redirect the output from Hisat2 to samtools sort and save some time and resources:
 
     ```bash
-    hisat2 -x data/ref/AgamP4 -1 data/reads/1 -2 data/reads/2 | samtools sort -O BAM -o ${SAMPLE_NAME}.sorted.bam -
-    samtools index ${SAMPLE_NAME}.sorted.bam
+    hisat2 -x data/ref/AgamP4 -1 data/reads/trimmed/male_carcass_1_1.p.fastq.gz -2 data/reads/trimmed/male_carcass_1_2.p.fastq.gz | samtools sort -O BAM -o results/alignments/male_rt_1.sorted.bam -
+    samtools index results/alignments/male_rt_1.sorted.bam
     ```
 
 4) Write a bash script which will produce sorted BAM files for all samples.
@@ -256,36 +278,33 @@ We are going to use FeatureCounts tool to count the aligned reads overlapping ge
         results/alignments/female_carcass_3.sorted.bam
     ```
 
-    A command can be broken into multiple lines with `\` to improve the code legibility.
-
 ## 4) Normalisation and differential expression
 
 ### 4.1) DESeq2
 
 We're going to use DESeq2 package for normalisation and differential expression. Since DESeq2 is not a command line tool but an R package, we'll need to write an R script to import and analyse the read counts obtained in the previous step.
 
-A very useful tool for writing and executing R scripts is RStudio. RStudio is an integrated development environment for R and can be used for free (<https://rstudio.com/>).
+A very useful tool for writing and executing R scripts is RStudio. RStudio is an integrated development environment for R and can be used for free (<https://rstudio.com/>). You can also run an R script in the command line with `RScript path/to/your/script.R`.
 
 The magic script:
 
 ```R
 library(DESeq2)
-library(GenomicFeatures)
 library(dplyr)
-
+library(GenomicFeatures)
 # Import & pre-process ----------------------------------------------------
 
 # Import data from featureCounts - first for populations
 countdata <- read.table("results/rnaseq_counts.txt", header=TRUE, row.names=1)
 
 # Remove first five columns (chr, start, end, strand, length)
-countdata <- countdata[ ,6:length(countdata)]
+countdata <- countdata[,6:length(countdata)]
 
 # Remove .bam or .sam from filenames
 clean_colnames <- function(countdata) {
-  colnames(countdata) <- gsub("\\.[sb]am$", "", colnames(countdata))
-  colnames(countdata) <- gsub("\\.sorted\\.bam$", "", colnames(countdata))
-  colnames(countdata) <- gsub("results/alignments/\\.", "", colnames(countdata))
+#   colnames(countdata) <- gsub("\\.[sb]am$", "", colnames(countdata))
+  colnames(countdata) <- gsub("\\.2L\\.sorted\\.bam$", "", colnames(countdata))
+  colnames(countdata) <- gsub("results\\.alignments_hisat2\\.2L\\.", "", colnames(countdata))
 
   return(countdata)
 }
@@ -310,7 +329,7 @@ dds <- DESeq(dds)
 
 # Gene lengths ------------------------------
 # Obtain gene lengths from the annotation file - needed for FPKM calculation
-txdb <- makeTxDbFromGFF("ref/AgamP4.12.gtf", format="gtf")
+txdb <- makeTxDbFromGFF("data/ref/AgamP4.12.annotation.gtf", format="gtf")
 exons.list.per.gene <- exonsBy(txdb,by="gene")
 exonic.gene.sizes <- lapply(exons.list.per.gene, function(x) {sum(width(reduce(x)))})
 ex.gene.sizes <- as.data.frame(exonic.gene.sizes)
@@ -322,6 +341,7 @@ fpkm(dds) %>% write.table(file = 'results/expression_table.tab', col.names = T, 
 
 # ---- Calculate differential expression between two conditions
 res.male.carcass_rt <- results(dds, contrast=c("sampleConditions","male_carcass","male_rt"))
+res.male.carcass_rt %>% write.table(file = 'results/DE_male_carcass_rt.tab', col.names = T, row.names = T, quote = F)
 ```
 
 ---
@@ -336,22 +356,28 @@ Voilà!
 1) Kallisto doesn't require a reference genome, however we need to provide a transcriptome for our organism and index it.
 
     ```bash
-    kallisto index -i data/ref/AgamP4.12.transcripts.idx data/ref/AgamP4.12.transcripts.fasta.gz
+    kallisto index -i data/ref/AgamP4.12.transcriptome.idx data/ref/AgamP4.12.transcriptome.fa
     ```
 
 2) We can now quatify the transcript abundance for each pair of reads.
 
    ```bash
-    kallisto quant --index=data/ref/AgamP4.12.transcripts.idx \
-    --output-dir=results/kallisto_quant/male_rt_1 \
-    data/reads/raw/male_rt_1_1P.fastq.gz \
-    data/reads/raw/male_rt_1_2P.fastq.gz
+    kallisto quant --index=data/ref/AgamP4.12.transcriptome.idx \
+    --output-dir=results/kallisto_quant/male_carcass_1 \
+    data/reads/trimmed/male_carcass_1_1.p.fastq.gz \
+    data/reads/trimmed/male_carcass_1_2.p.fastq.gz
    ```
 
    A folder with results will be crated for each sample.
 
    ```bash
-   todo
+   cd results/kallisto_quant/male_carcass_1/
+   ```
+
+   ```output
+   -rw-r--r--  1 nace  staff   167K 28 Nov 20:06 abundance.h5
+   -rw-r--r--  1 nace  staff   512K 28 Nov 20:06 abundance.tsv
+   -rw-r--r--  1 nace  staff   472B 28 Nov 20:06 run_info.json
    ```
 
 
